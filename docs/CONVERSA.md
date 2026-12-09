@@ -13,8 +13,8 @@ As imagens que o Tiago enviou (folha com a ideia escrita à mão e desenho dos p
 ## Personagens
 | Personagem | Quem definiu | No protótipo |
 |---|---|---|
-| Protagonista ("o perso"), boneco sorridente | Tiago (nome ainda por definir) | 🙂 |
-| Professor X, é um rabo | Tiago | 🍑, 10 de vida, dispara peidos |
+| **Zé Turbo**, o protagonista ("o perso"), boneco sorridente | Tiago | 🙂 |
+| **Capitão Bufa** (antes "Professor X"), é um rabo | Tiago | 🍑, 10 de vida, dispara peidos |
 | Ladrão | Claude | 🥷, 6 de vida, dispara a Super Bufa |
 | Super Bufa (arma) | Claude | tubo cinzento que lança gás verde, tem de se saltar |
 
@@ -24,6 +24,6 @@ As imagens que o Tiago enviou (folha com a ideia escrita à mão e desenho dos p
   - Não foi testado em telemóvel.
 
 ## Pendentes da conversa
-- Nome do protagonista (o Claude perguntou e ficou sem resposta).
-- "Professor X" é uma personagem da Marvel: convém mudar o nome se o jogo for publicado.
+- ~~Nome do protagonista~~: Zé Turbo.
+- ~~Mudar o nome "Professor X" (Marvel)~~: passou a Capitão Bufa.
 - Gerar o APK: sugestão de PWABuilder (a partir de um site) ou de um projeto Capacitor.

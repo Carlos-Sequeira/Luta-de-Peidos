@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Luta de Peidos</title>
-<meta name="claude:search" content="Protótipo de jogo de luta de peidos ao estilo GTA: missão 1 em três fases, inscrição no campeonato, luta contra o Professor X (um rabo) e perseguição a um ladrão que usa a Super Bufa. Jogável com teclado ou toque.">
+<title>Luta de Peidos: Zé Turbo contra o Capitão Bufa</title>
+<meta name="claude:search" content="Protótipo de jogo de luta de peidos ao estilo GTA: missão 1 em três fases, inscrição no campeonato, o Zé Turbo luta contra o Capitão Bufa (um rabo) e perseguição a um ladrão que usa a Super Bufa. Jogável com teclado ou toque.">
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -39,7 +39,7 @@ const ctx = canvas.getContext('2d');
 const W = 800, H = 450, GROUND = 380;
 const GRAV = 1400, JUMP = -560, SPEED = 220;
 
-const LABELS = { fase1: 'Missão 1 · Inscrição', fase2: 'Missão 1 · Professor X', fase3: 'Missão 1 · Ladrão' };
+const LABELS = { fase1: 'Missão 1 · Inscrição', fase2: 'Missão 1 · Capitão Bufa', fase3: 'Missão 1 · Ladrão' };
 const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', KeyF: 'fart', Enter: 'fart' };
 
 const keyHold = { left: false, right: false };
@@ -63,10 +63,10 @@ function setState(s) {
   playerFarts = []; enemyShots = []; farts = 0; boss = null; thief = null;
   player = { x: 150, y: GROUND, vy: 0, w: 40, h: 60, hp: 5, onGround: true, cooldown: 0, invul: 0 };
   if (s === 'intro') { message = ''; messageTimer = 0; }
-  if (s === 'fase1') say('Toca em 💨 (ou F) três vezes para dar um peido gigante!', 3.5);
+  if (s === 'fase1') say('Zé Turbo: toca em 💨 (ou F) três vezes para dar um peido gigante!', 3.5);
   if (s === 'fase2') {
     boss = { x: 620, y: GROUND, w: 60, h: 70, hp: 10, maxHp: 10, dir: -1, shotT: 1.5 };
-    say('Professor X: é um rabo e não perde uma luta!', 2.5);
+    say('Capitão Bufa: é um rabo e não perde uma luta!', 2.5);
   }
   if (s === 'fase3') {
     player.x = 420; player.hp = 3;
@@ -89,7 +89,7 @@ function doFart() {
     if (farts >= 3) return;
     farts++;
     playerFarts.push({ x: player.x + 30, y: GROUND - 30, vx: 0, w: 24, h: 24, life: 0.9, big: true });
-    if (farts === 3) say('Peido gigante! Estás inscrito no campeonato!', 2.5);
+    if (farts === 3) say('Peido gigante! O Zé Turbo está inscrito no campeonato!', 2.5);
     return;
   }
   if (state !== 'fase2' && state !== 'fase3') return;
@@ -168,7 +168,7 @@ function update(dt) {
       if (!c.big && boss.hp > 0 && hits(c, boss)) { boss.hp--; c.life = 0; }
     }
     if (boss.hp <= 0 && !stateData.next) {
-      say('Ganhaste! O Professor X ficou sem gás!', 2.5);
+      say('Ganhaste! O Capitão Bufa ficou sem gás!', 2.5);
       goNext('fase3', 2.5);
     }
   }
@@ -229,6 +229,17 @@ function drawText(t, x, y, size, align = 'center') {
   ctx.fillText(t, x, y);
 }
 
+function nameTag(t, x, y) {
+  ctx.font = 'bold 14px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+  ctx.strokeText(t, x, y);
+  ctx.fillStyle = '#ffe680';
+  ctx.fillText(t, x, y);
+}
+
 function bar(x, y, w, ratio, color) {
   ctx.fillStyle = 'rgba(0,0,0,0.5)';
   ctx.fillRect(x, y, w, 8);
@@ -249,15 +260,18 @@ function draw() {
 
   if (boss && state === 'fase2') {
     drawEmoji('🍑', boss.x, boss.y, 70);
+    nameTag('Capitão Bufa', boss.x, boss.y - 100);
     bar(boss.x - 40, boss.y - 85, 80, boss.hp / boss.maxHp, '#ff5c5c');
   }
   if (thief && state === 'fase3') {
     drawEmoji('🥷', thief.x, thief.y, 64);
+    nameTag('Ladrão', thief.x, thief.y - 104);
     bar(thief.x - 40, thief.y - 90, 80, thief.hp / thief.maxHp, '#ff5c5c');
   }
 
   const blink = player.invul > 0 && Math.floor(player.invul * 10) % 2 === 0;
   if (!blink) drawEmoji('🙂', player.x, player.y, 56);
+  if (LABELS[state]) nameTag('Zé Turbo', player.x, player.y - 66);
 
   for (const c of playerFarts) {
     const size = c.big ? 40 + (1 - c.life / 0.9) * 110 : 30;
@@ -288,7 +302,8 @@ function draw() {
     ctx.fillStyle = 'rgba(0,0,0,0.55)';
     ctx.fillRect(0, 0, W, H);
     if (state === 'intro') {
-      drawText('🍑 LUTA DE PEIDOS 💨', W / 2, H / 2 - 60, 40);
+      drawText('🍑 LUTA DE PEIDOS 💨', W / 2, H / 2 - 80, 40);
+      drawText('Zé Turbo contra o Capitão Bufa', W / 2, H / 2 - 38, 22);
       drawText('Toca em 💨 ou carrega Enter para começar', W / 2, H / 2, 20);
       drawText('◀ ▶ mover · ⤒ saltar · 💨 peidar (F ou Enter)', W / 2, H / 2 + 40, 16);
     } else if (state === 'derrota') {
