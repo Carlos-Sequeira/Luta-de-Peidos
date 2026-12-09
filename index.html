@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Luta de Peidos</title>
+<meta name="claude:search" content="Protótipo de jogo de luta de peidos ao estilo GTA: missão 1 em três fases, inscrição no campeonato, luta contra o Professor X (um rabo) e perseguição a um ladrão que usa a Super Bufa. Jogável com teclado ou toque.">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: #111; color: #fff; font-family: system-ui, sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  }
+  canvas { width: min(100vw, 800px); height: auto; display: block; border-radius: 8px; }
+  #controls { display: flex; gap: 10px; padding: 10px; width: min(100vw, 800px); }
+  #controls button {
+    flex: 1; font-size: 26px; padding: 16px 0; border: none; border-radius: 14px;
+    background: #2e2e2e; color: #fff; cursor: pointer;
+  }
+  #controls button:active { background: #555; }
+</style>
+</head>
+<body>
+<canvas id="game" width="800" height="450"></canvas>
+<div id="controls">
+  <button data-k="left">◀</button>
+  <button data-k="jump">⤒</button>
+  <button data-k="right">▶</button>
+  <button data-k="fart">💨</button>
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = 800, H = 450, GROUND = 380;
+const GRAV = 1400, JUMP = -560, SPEED = 220;
+
+const LABELS = { fase1: 'Missão 1 · Inscrição', fase2: 'Missão 1 · Professor X', fase3: 'Missão 1 · Ladrão' };
+const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', KeyF: 'fart', Enter: 'fart' };
+
+const keyHold = { left: false, right: false };
+const touchHold = { left: false, right: false };
+
+let state = 'intro', stateTimer = 0, stateData = {};
+let message = '', messageTimer = 0;
+let player, playerFarts = [], enemyShots = [], farts = 0, boss = null, thief = null;
+
+function box(o) { return { l: o.x - o.w / 2, r: o.x + o.w / 2, t: o.y - o.h, b: o.y }; }
+function hits(a, b) {
+  const A = box(a), B = box(b);
+  return A.l < B.r && A.r > B.l && A.t < B.b && A.b > B.t;
+}
+
+function say(text, time = 2.5) { message = text; messageTimer = time; }
+function goNext(next, delay) { stateData.next = next; stateData.delay = delay; stateData.t = 0; }
+
+function setState(s) {
+  state = s; stateTimer = 0; stateData = {};
+  playerFarts = []; enemyShots = []; farts = 0; boss = null; thief = null;
+  player = { x: 150, y: GROUND, vy: 0, w: 40, h: 60, hp: 5, onGround: true, cooldown: 0, invul: 0 };
+  if (s === 'intro') { message = ''; messageTimer = 0; }
+  if (s === 'fase1') say('Toca em 💨 (ou F) três vezes para dar um peido gigante!', 3.5);
+  if (s === 'fase2') {
+    boss = { x: 620, y: GROUND, w: 60, h: 70, hp: 10, maxHp: 10, dir: -1, shotT: 1.5 };
+    say('Professor X: é um rabo e não perde uma luta!', 2.5);
+  }
+  if (s === 'fase3') {
+    player.x = 420; player.hp = 3;
+    thief = { x: 40, y: GROUND, w: 50, h: 80, hp: 6, maxHp: 6, shotT: 1.5 };
+    say('Um ladrão com armas ilegais: a Super Bufa!', 2.5);
+  }
+}
+
+function act(a) {
+  if (state === 'intro' || state === 'derrota' || state === 'vitoria') {
+    if (a === 'fart' || a === 'jump') setState('fase1');
+    return;
+  }
+  if (a === 'jump' && player.onGround) { player.vy = JUMP; player.onGround = false; }
+  if (a === 'fart') doFart();
+}
+
+function doFart() {
+  if (state === 'fase1') {
+    if (farts >= 3) return;
+    farts++;
+    playerFarts.push({ x: player.x + 30, y: GROUND - 30, vx: 0, w: 24, h: 24, life: 0.9, big: true });
+    if (farts === 3) say('Peido gigante! Estás inscrito no campeonato!', 2.5);
+    return;
+  }
+  if (state !== 'fase2' && state !== 'fase3') return;
+  if (player.cooldown > 0) return;
+  player.cooldown = 0.45;
+  const dir = state === 'fase2' ? 1 : -1;
+  playerFarts.push({ x: player.x + dir * 30, y: GROUND - 40, vx: dir * 420, w: 24, h: 24, life: 1.2, big: false });
+}
+
+document.addEventListener('keydown', e => {
+  const a = KEYMAP[e.code];
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  if (!a || e.repeat) return;
+  if (a === 'left' || a === 'right') keyHold[a] = true;
+  else act(a);
+});
+document.addEventListener('keyup', e => {
+  const a = KEYMAP[e.code];
+  if (a === 'left' || a === 'right') keyHold[a] = false;
+});
+
+document.querySelectorAll('#controls button').forEach(btn => {
+  const k = btn.dataset.k;
+  const isMove = k === 'left' || k === 'right';
+  const down = e => { e.preventDefault(); if (isMove) touchHold[k] = true; else act(k); };
+  const up = e => { e.preventDefault(); if (isMove) touchHold[k] = false; };
+  btn.addEventListener('touchstart', down, { passive: false });
+  btn.addEventListener('touchend', up, { passive: false });
+  btn.addEventListener('touchcancel', up, { passive: false });
+  btn.addEventListener('mousedown', down);
+  btn.addEventListener('mouseup', up);
+  btn.addEventListener('mouseleave', up);
+});
+
+function update(dt) {
+  stateTimer += dt;
+  if (messageTimer > 0) messageTimer -= dt;
+
+  if (stateData.next) {
+    stateData.t += dt;
+    if (stateData.t >= stateData.delay) setState(stateData.next);
+    return;
+  }
+
+  const playing = state === 'fase1' || state === 'fase2' || state === 'fase3';
+  if (!playing) return;
+
+  const L = keyHold.left || touchHold.left;
+  const R = keyHold.right || touchHold.right;
+  if (L) player.x -= SPEED * dt;
+  if (R) player.x += SPEED * dt;
+  player.x = Math.max(20, Math.min(W - 20, player.x));
+  player.vy += GRAV * dt;
+  player.y += player.vy * dt;
+  if (player.y >= GROUND) { player.y = GROUND; player.vy = 0; player.onGround = true; }
+  player.cooldown = Math.max(0, player.cooldown - dt);
+  player.invul = Math.max(0, player.invul - dt);
+
+  for (const c of playerFarts) { c.x += c.vx * dt; c.life -= dt; }
+  playerFarts = playerFarts.filter(c => c.life > 0 && c.x > -60 && c.x < W + 60);
+
+  if (state === 'fase1') {
+    if (farts >= 3 && !stateData.next) goNext('fase2', 2.5);
+  }
+
+  if (state === 'fase2') {
+    boss.x += boss.dir * 90 * dt;
+    if (boss.x < 450) boss.dir = 1;
+    if (boss.x > 680) boss.dir = -1;
+    boss.shotT -= dt;
+    if (boss.shotT <= 0) {
+      enemyShots.push({ x: boss.x - 40, y: GROUND - 30, vx: -230, w: 30, h: 24, kind: 'gas' });
+      boss.shotT = 1.3 + Math.random() * 0.8;
+    }
+    for (const c of playerFarts) {
+      if (!c.big && boss.hp > 0 && hits(c, boss)) { boss.hp--; c.life = 0; }
+    }
+    if (boss.hp <= 0 && !stateData.next) {
+      say('Ganhaste! O Professor X ficou sem gás!', 2.5);
+      goNext('fase3', 2.5);
+    }
+  }
+
+  if (state === 'fase3') {
+    const gap = player.x - thief.x;
+    if (gap > 220) thief.x += 110 * dt;
+    else if (gap < 140) thief.x -= 70 * dt;
+    thief.x = Math.max(30, Math.min(W - 30, thief.x));
+    thief.shotT -= dt;
+    if (thief.shotT <= 0) {
+      const d = player.x >= thief.x ? 1 : -1;
+      enemyShots.push({ x: thief.x + d * 35, y: GROUND - 30, vx: d * 240, w: 50, h: 20, kind: 'bufa' });
+      thief.shotT = 1.5;
+    }
+    for (const c of playerFarts) {
+      if (!c.big && thief.hp > 0 && hits(c, thief)) { thief.hp--; c.life = 0; }
+    }
+    if (thief.hp <= 0 && !stateData.next) {
+      say('Ladrão derrotado! Missão 1 concluída!', 3);
+      goNext('vitoria', 3);
+    }
+  }
+
+  for (const s of enemyShots) s.x += s.vx * dt;
+  enemyShots = enemyShots.filter(s => s.x > -60 && s.x < W + 60);
+  if (player.invul <= 0) {
+    const hit = enemyShots.find(s => hits(s, player));
+    if (hit) {
+      player.hp--;
+      player.invul = 1.2;
+      enemyShots = enemyShots.filter(s => s !== hit);
+    }
+  }
+  if (player.hp <= 0 && !stateData.next) {
+    say('Foste derrotado! Toca em 💨 para tentar outra vez.', 2.5);
+    goNext('derrota', 1.5);
+  }
+}
+
+function drawEmoji(ch, x, y, size, alpha = 1) {
+  ctx.globalAlpha = alpha;
+  ctx.font = `${size}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText(ch, x, y);
+  ctx.globalAlpha = 1;
+}
+
+function drawText(t, x, y, size, align = 'center') {
+  ctx.font = `bold ${size}px system-ui, sans-serif`;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+  ctx.strokeText(t, x, y);
+  ctx.fillStyle = '#fff';
+  ctx.fillText(t, x, y);
+}
+
+function bar(x, y, w, ratio, color) {
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.fillRect(x, y, w, 8);
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, w * Math.max(0, ratio), 8);
+}
+
+function draw() {
+  const g = ctx.createLinearGradient(0, 0, 0, GROUND);
+  g.addColorStop(0, '#4fa8ff');
+  g.addColorStop(1, '#cdeeff');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, GROUND);
+  ctx.fillStyle = '#5c9a3c';
+  ctx.fillRect(0, GROUND, W, H - GROUND);
+  ctx.fillStyle = '#3d7a26';
+  ctx.fillRect(0, GROUND, W, 6);
+
+  if (boss && state === 'fase2') {
+    drawEmoji('🍑', boss.x, boss.y, 70);
+    bar(boss.x - 40, boss.y - 85, 80, boss.hp / boss.maxHp, '#ff5c5c');
+  }
+  if (thief && state === 'fase3') {
+    drawEmoji('🥷', thief.x, thief.y, 64);
+    bar(thief.x - 40, thief.y - 90, 80, thief.hp / thief.maxHp, '#ff5c5c');
+  }
+
+  const blink = player.invul > 0 && Math.floor(player.invul * 10) % 2 === 0;
+  if (!blink) drawEmoji('🙂', player.x, player.y, 56);
+
+  for (const c of playerFarts) {
+    const size = c.big ? 40 + (1 - c.life / 0.9) * 110 : 30;
+    drawEmoji('💨', c.x, c.y, size, Math.max(0, Math.min(1, c.life / 0.4)));
+  }
+
+  for (const s of enemyShots) {
+    if (s.kind === 'gas') {
+      drawEmoji('💨', s.x, s.y, 34);
+    } else {
+      const d = Math.sign(s.vx);
+      ctx.fillStyle = '#4a4a4a';
+      ctx.fillRect(s.x - s.w / 2, s.y - s.h, s.w, s.h);
+      ctx.fillStyle = '#9bd06b';
+      ctx.beginPath();
+      ctx.arc(s.x + d * s.w / 2, s.y - s.h / 2, s.h * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  if (LABELS[state]) {
+    drawText('❤️'.repeat(Math.max(0, player.hp)), 14, 24, 20, 'left');
+    drawText(LABELS[state], W - 14, 24, 18, 'right');
+  }
+  if (messageTimer > 0 && message) drawText(message, W / 2, 70, 22);
+
+  if (state === 'intro' || state === 'derrota' || state === 'vitoria') {
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(0, 0, W, H);
+    if (state === 'intro') {
+      drawText('🍑 LUTA DE PEIDOS 💨', W / 2, H / 2 - 60, 40);
+      drawText('Toca em 💨 ou carrega Enter para começar', W / 2, H / 2, 20);
+      drawText('◀ ▶ mover · ⤒ saltar · 💨 peidar (F ou Enter)', W / 2, H / 2 + 40, 16);
+    } else if (state === 'derrota') {
+      drawText('Derrota!', W / 2, H / 2 - 30, 40);
+      drawText('Toca em 💨 para tentar outra vez', W / 2, H / 2 + 10, 20);
+    } else {
+      drawText('Missão 1 concluída!', W / 2, H / 2 - 30, 40);
+      drawText('Toca em 💨 para jogar outra vez', W / 2, H / 2 + 10, 20);
+    }
+  }
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.033, (now - last) / 1000);
+  last = now;
+  update(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+
+setState('intro');
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
