@@ -39,6 +39,7 @@ const ctx = canvas.getContext('2d');
 const W = 800, H = 450, GROUND = 380;
 const GRAV = 1400, JUMP = -560, SPEED = 220;
 
+const VERSION = '1.1';
 const LABELS = { fase1: 'Missão 1 · Inscrição', fase2: 'Missão 1 · Capitão Bufa', fase3: 'Missão 1 · Ladrão' };
 const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', KeyF: 'fart', Enter: 'fart' };
 
@@ -168,8 +169,8 @@ function update(dt) {
       if (!c.big && boss.hp > 0 && hits(c, boss)) { boss.hp--; c.life = 0; }
     }
     if (boss.hp <= 0 && !stateData.next) {
-      say('Ganhaste! O Capitão Bufa ficou sem gás!', 2.5);
-      goNext('fase3', 2.5);
+      say('Ganhaste! O Capitão Bufa ficou sem gás!', 4.5);
+      goNext('fase3', 4.5);
     }
   }
 
@@ -247,6 +248,30 @@ function bar(x, y, w, ratio, color) {
   ctx.fillRect(x, y, w * Math.max(0, ratio), 8);
 }
 
+function fartCloud(lines, t) {
+  const k = Math.min(1, t / 0.4);
+  const s = (0.3 + 0.7 * k) * (1 + 0.03 * Math.sin(t * 6));
+  const cx = W / 2, cy = H / 2 + 10;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(s, s);
+  ctx.globalAlpha = 0.95;
+  const puffs = [[0, 0, 110], [-130, 10, 75], [130, 10, 75], [-75, -50, 70], [75, -50, 70], [-60, 55, 70], [60, 55, 70], [-180, 30, 45], [180, 30, 45]];
+  ctx.fillStyle = '#5f7a2c';
+  for (const [x, y, r] of puffs) { ctx.beginPath(); ctx.arc(x, y, r + 6, 0, Math.PI * 2); ctx.fill(); }
+  ctx.fillStyle = '#b9d66a';
+  for (const [x, y, r] of puffs) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  ctx.font = '40px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('💨', -205, -45);
+  ctx.fillText('💨', 205, -45);
+  drawText(lines[0], 0, -18, 38);
+  drawText(lines[1], 0, 26, 24);
+  ctx.restore();
+}
+
 function draw() {
   const g = ctx.createLinearGradient(0, 0, 0, GROUND);
   g.addColorStop(0, '#4fa8ff');
@@ -297,6 +322,7 @@ function draw() {
     drawText(LABELS[state], W - 14, 24, 18, 'right');
   }
   if (messageTimer > 0 && message) drawText(message, W / 2, 70, 22);
+  if (state === 'fase2' && boss && boss.hp <= 0 && stateData.next) fartCloud(['Parabéns Tia', 'continue a mandar bufas'], stateData.t);
 
   if (state === 'intro' || state === 'derrota' || state === 'vitoria') {
     ctx.fillStyle = 'rgba(0,0,0,0.55)';
@@ -306,6 +332,7 @@ function draw() {
       drawText('Zé Turbo contra o Capitão Bufa', W / 2, H / 2 - 38, 22);
       drawText('Toca em 💨 ou carrega Enter para começar', W / 2, H / 2, 20);
       drawText('◀ ▶ mover · ⤒ saltar · 💨 peidar (F ou Enter)', W / 2, H / 2 + 40, 16);
+      drawText('v' + VERSION, W - 14, H - 16, 14, 'right');
     } else if (state === 'derrota') {
       drawText('Derrota!', W / 2, H / 2 - 30, 40);
       drawText('Toca em 💨 para tentar outra vez', W / 2, H / 2 + 10, 20);
